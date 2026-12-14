@@ -1048,6 +1048,7 @@ pub async fn push_saved_objects(
             let mut s_ag = 0;
             let mut s_tl = 0;
             let mut s_sk = 0;
+            let mut saved_objects_error = None;
 
             // Get space client for this space
             let space_client = client.space(&space_id)?;
@@ -1073,6 +1074,7 @@ pub async fn push_saved_objects(
                             space_id.cyan(),
                             e
                         );
+                        saved_objects_error = Some(e);
                     }
                 }
             }
@@ -1129,10 +1131,14 @@ pub async fn push_saved_objects(
                 }
             }
 
+            if let Some(error) = saved_objects_error {
+                return Err(error);
+            }
             Ok::<(usize, usize, usize, usize, usize), eyre::Report>((s_so, s_wf, s_ag, s_tl, s_sk))
         });
     }
 
+    let mut first_error = None;
     while let Some(res) = set.join_next().await {
         match res {
             Ok(Ok((so, wf, ag, tl, sk))) => {
@@ -1142,9 +1148,18 @@ pub async fn push_saved_objects(
                 total_tools += tl;
                 total_skills += sk;
             }
-            Ok(Err(e)) => log::error!("Space processing failed: {}", e),
-            Err(e) => log::error!("Task panicked: {}", e),
+            Ok(Err(e)) => {
+                log::error!("Space processing failed: {}", e);
+                first_error.get_or_insert(e);
+            }
+            Err(e) => {
+                log::error!("Task panicked: {}", e);
+                first_error.get_or_insert(e.into());
+            }
         }
+    }
+    if let Some(error) = first_error {
+        return Err(error);
     }
 
     log::info!(

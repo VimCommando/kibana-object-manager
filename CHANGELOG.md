@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Return an error when a saved-object push fails, after all started space tasks finish (#57).
+
 ## [0.5.0] - 2026-11-07
 
 ### Changed
